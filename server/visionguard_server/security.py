@@ -9,9 +9,10 @@ from datetime import timedelta
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from sqlalchemy import delete, func, select
 
 from .config import get_settings
-from .db import utcnow
+from .db import SessionLocal, utcnow
 
 _hasher = PasswordHasher()  # argon2id with library-recommended cost
 _DUMMY = _hasher.hash("not-a-real-password")
@@ -63,14 +64,30 @@ def read_token(token: str, audience: str) -> dict | None:
 
 
 class RateLimiter:
-    """Sliding window, per process (the backend runs as one process; see docs/ARCHITECTURE.md)."""
+    """Sliding window. Kept in memory, or in the database when several API instances run."""
 
-    def __init__(self, limit: int, window_s: float):
+    def __init__(self, name: str, limit: int, window_s: float):
+        self.name = name
         self.limit, self.window = limit, window_s
         self._hits: dict[str, deque] = defaultdict(deque)
         self._lock = threading.Lock()
 
+    def _allow_shared(self, key: str) -> bool:
+        from .models import RateHit
+        hashed, now = sha256(f"{self.name}|{key}"), utcnow()
+        with SessionLocal() as db:
+            db.execute(select(func.pg_advisory_xact_lock(int(hashed[:15], 16))))  # parallel guesses cannot slip past the count
+            n = db.scalar(select(func.count()).select_from(RateHit).where(
+                RateHit.key == hashed, RateHit.at > now - timedelta(seconds=self.window)))
+            if n >= self.limit:
+                return False
+            db.add(RateHit(key=hashed, at=now))
+            db.commit()
+            return True
+
     def allow(self, key: str) -> bool:
+        if get_settings().cluster:
+            return self._allow_shared(key)
         now = time.monotonic()
         with self._lock:
             if len(self._hits) > 10_000:
@@ -84,11 +101,17 @@ class RateLimiter:
             return True
 
     def clear(self, key: str | None = None) -> None:
+        if key is not None and get_settings().cluster:
+            from .models import RateHit
+            with SessionLocal() as db:
+                db.execute(delete(RateHit).where(RateHit.key == sha256(f"{self.name}|{key}")))
+                db.commit()
+            return
         with self._lock:
             self._hits.clear() if key is None else self._hits.pop(key, None)
 
 
-login_by_account = RateLimiter(8, 300)
-login_by_ip = RateLimiter(40, 300)
-pairing_by_ip = RateLimiter(10, 300)
-register_by_ip = RateLimiter(10, 3600)
+login_by_account = RateLimiter("login-account", 8, 300)
+login_by_ip = RateLimiter("login-ip", 40, 300)
+pairing_by_ip = RateLimiter("pair", 10, 300)
+register_by_ip = RateLimiter("register", 10, 3600)

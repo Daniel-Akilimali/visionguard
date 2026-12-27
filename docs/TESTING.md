@@ -18,7 +18,10 @@ cd web;    npm run build                                       # type check and 
 | Vision and event engine | Unit tests on known geometry and timed sequences | pass |
 | Faults | Camera unplugged and replugged (simulated at driver level), crash recovery, console security | pass |
 | Webcam | Physical camera through the full pipeline | pass |
-| Server | 25 tests: authentication, roles, isolation between organisations, ingest, reports, retention | pass on SQLite and PostgreSQL |
+| Server | 25 tests on both databases: authentication, roles, isolation between organisations, ingest, reports, retention | pass on SQLite and PostgreSQL |
+| Several API instances | 5 tests with two server processes on one PostgreSQL: live messages, commands, preview, takeover, shared sign-in limits, connection renewal | pass |
+| Linux and Windows | CI: agent and end-to-end tests on Ubuntu and Windows runners | pass |
+| Docker | CI: builds the images, starts Compose with Caddy, requests the API and dashboard over HTTPS | pass |
 | End to end | 4 tests: consent, decline, server killed mid-session with no event lost, device revoked | pass |
 | Browser | Scripted Chrome through every page, PDF and CSV download, phone-size layout | pass |
 | Packaged Windows agent | Installed, launched, uninstalled; separately ran a consented session on the physical webcam | pass |
@@ -59,9 +62,8 @@ these are not independent accuracy figures. They do not predict performance for 
 - **A person in front of the physical webcam.** Nobody was in view during those runs, so they covered capture, absence
   events and delivery. Face tracking was exercised on the reference video.
 - **Physically unplugging** the camera.
-- **Docker images, Compose and Caddy.** Docker is not installed on the development computer. The CI workflow builds and
-  starts them, but has not run yet.
-- **Linux.** Covered by the CI workflow, which has not run yet.
+- **A Docker deployment on a real server with a public domain.** CI covers `localhost` only.
+- **A webcam on Linux.** CI runners have no camera.
 - **Sessions of several hours**, and load with many devices.
 
 ## Validate before real use

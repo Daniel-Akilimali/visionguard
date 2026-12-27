@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hmac
 import logging
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from . import __version__
 from .config import get_settings
 from .db import SessionLocal
 from .realtime import ws
+from .realtime.bus import bus
 from .realtime.hub import hub
 from .routers import auth, devices, events, organisation, profiles, sessions
 from .services import sessions as svc
@@ -38,6 +40,12 @@ def _maintain() -> list[tuple[str, dict]]:
         return messages
 
 
+async def _announce_loop() -> None:
+    while True:
+        hub.announce_watching()
+        await asyncio.sleep(15)
+
+
 async def _maintenance_loop() -> None:
     while True:
         await asyncio.sleep(get_settings().maintenance_interval_s)
@@ -51,9 +59,14 @@ async def _maintenance_loop() -> None:
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
     hub.loop = asyncio.get_running_loop()
-    task = asyncio.create_task(_maintenance_loop())
+    tasks = [asyncio.create_task(_maintenance_loop())]
+    if get_settings().cluster:
+        bus.start(hub.on_bus, hub.on_bus_gap)
+        tasks.append(asyncio.create_task(_announce_loop()))
     yield
-    task.cancel()
+    for t in tasks:
+        t.cancel()
+    bus.stop()
     hub.loop = None
 
 
@@ -105,6 +118,14 @@ def create_app() -> FastAPI:
         with SessionLocal() as db:
             db.execute(text("SELECT 1"))
         return {"status": "ready", "devices_online": len(hub.devices)}
+
+    @app.get("/api/internal/maintenance", include_in_schema=False)
+    def maintenance(request: Request):
+        """For hosts that pause idle instances: a daily call keeps retention running."""
+        secret = s.cron_secret
+        if not secret or not hmac.compare_digest(request.headers.get("authorization", "").encode(), f"Bearer {secret}".encode()):
+            return JSONResponse({"detail": "Not found"}, 404)
+        return {"interrupted": len(_maintain())}
 
     for r in (auth, organisation, devices, profiles, sessions, events):
         app.include_router(r.router)

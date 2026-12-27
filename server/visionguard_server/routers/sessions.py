@@ -55,7 +55,7 @@ def request_session(body: SessionIn, request: Request, db: Db, user: User = Mana
     device = owned(db, Device, body.device_id, user)
     if device.revoked:
         raise HTTPException(404, "Not found")
-    if not hub.online(device.id):
+    if not hub.online(device):
         raise HTTPException(409, "That device is offline. Start the VisionGuard Agent on it first")
     if db.scalar(select(MonitoringSession.id).where(MonitoringSession.device_id == device.id, MonitoringSession.state.in_(OPEN))):
         raise HTTPException(409, "That device already has a running or waiting session")

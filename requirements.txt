@@ -1,0 +1,12 @@
+# For Vercel only: the third-party packages of server/ and shared/
+alembic>=1.13
+argon2-cffi>=23.1
+email-validator>=2.1
+fastapi>=0.115
+psycopg[binary]>=3.2
+pydantic-settings>=2.3
+pydantic>=2.7
+pyjwt>=2.9
+reportlab>=4.2
+sqlalchemy>=2.0.30
+uvicorn[standard]>=0.30

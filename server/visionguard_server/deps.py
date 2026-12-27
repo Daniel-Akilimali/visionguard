@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from .config import get_settings
 from .db import get_db
 from .models import AuditLog, User
 from .security import read_token
@@ -54,6 +55,9 @@ Reader = Annotated[User, require("read")]
 
 
 def client_ip(request: Request) -> str:
+    header = get_settings().client_ip_header
+    if header and (ip := request.headers.get(header)):
+        return ip.split(",")[0].strip()[:45]
     # Uvicorn resolves X-Forwarded-For only from trusted proxies (--forwarded-allow-ips).
     return request.client.host if request.client else "unknown"
 

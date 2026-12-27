@@ -79,6 +79,10 @@ class Device(Base):
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     last_seen_at: Mapped[datetime | None]
+    # Which live connection holds the device, for the other API instances (cluster mode only)
+    conn_id: Mapped[str | None] = mapped_column(String(36))
+    conn_seen_at: Mapped[datetime | None]
+    conn_health: Mapped[dict | None] = mapped_column(JSON)
 
 
 class Profile(Base):
@@ -151,6 +155,14 @@ class EventNote(Base):
     author_name: Mapped[str] = mapped_column(String(120))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class RateHit(Base):
+    __tablename__ = "rate_hits"
+    __table_args__ = (Index("ix_rate_hits_key_at", "key", "at"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    key: Mapped[str] = mapped_column(String(64))
+    at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
 class AuditLog(Base):

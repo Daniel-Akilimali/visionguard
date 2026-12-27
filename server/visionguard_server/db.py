@@ -45,7 +45,10 @@ def make_engine(url: str):
             conn.execute("PRAGMA synchronous=NORMAL")
         return engine
     # pre_ping + recycle: survive database restarts and idle connection drops
-    return create_engine(url, pool_pre_ping=True, pool_recycle=1800, pool_size=10, max_overflow=10, pool_timeout=10)
+    # No prepared statements: they do not survive transaction poolers such as PgBouncer.
+    size = 5 if get_settings().cluster else 10  # several instances share the database's connection limit
+    return create_engine(url, pool_pre_ping=True, pool_recycle=1800, pool_size=size, max_overflow=size, pool_timeout=10,
+                         connect_args={"prepare_threshold": None})
 
 
 engine = make_engine(get_settings().database_url)

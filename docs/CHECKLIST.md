@@ -19,15 +19,15 @@ Done means implemented and tested as described in [TESTING.md](TESTING.md).
 | 13 | PDF, CSV, analytics, historical comparison | done |
 | 14 | Security, audit log, retention | done; no independent security review |
 | 15 | PostgreSQL and migrations | done |
-| 16 | Docker, Compose, Caddy | written; **not run** |
-| 17 | CI workflow | written; **not run** |
+| 16 | Docker, Compose, Caddy | done in CI; not tried on a public server |
+| 17 | CI workflow | done |
 | 18 | Windows desktop package and installer | done; not code-signed |
-| 19 | Linux agent | written; **not run** |
+| 19 | Linux agent | tests pass in CI; not tried with a webcam |
+| 20 | Vercel hosting, several API instances | done |
 
 ## Next
 
-- Run CI, which settles items 16, 17 and 19.
 - Validation study with volunteers (steps in TESTING.md).
 - Password reset by email, and two-factor sign-in. Neither exists yet: an administrator cannot reset a password.
 - Code-signing certificate for the Windows agent.
-- Shared connection hub before running more than one API process.
+

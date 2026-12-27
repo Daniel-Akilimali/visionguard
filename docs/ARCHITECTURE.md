@@ -80,9 +80,16 @@ observations, not as tamper-proof evidence.
 
 ## Scaling
 
-Live connections and rate limits live in process memory, so the API must run as **one process**. That suits many devices,
-because it relays small JSON messages rather than video. To run several processes, replace `realtime/hub.py` with a
-version backed by Redis or PostgreSQL LISTEN/NOTIFY; nothing else holds shared state. The data model, protocol and
-dashboard already handle many devices and simultaneous sessions, one per device.
+By default live connections and rate limits live in process memory, so the API runs as **one process**. That suits many
+devices, and it is what Docker Compose does.
 
-New use cases are new monitoring profiles, not code.
+With `VG_CLUSTER=true` (PostgreSQL only) several instances can run:
+
+- `realtime/bus.py` carries live messages between instances with PostgreSQL `LISTEN/NOTIFY`, compressed and split where
+  needed. Commands wait for the instance holding the device to confirm delivery.
+- Each device's current connection is stored on its row and renewed by heartbeats. The newest connection wins.
+- Rate limits are counted in the database.
+- `VG_SOCKET_MAX_S` closes connections in an orderly way before a host with a time limit cuts them. Clients reconnect at once.
+
+The database stays the only source of truth. After a gap in the bus, an instance closes its connections so that every
+client reconnects and fetches the current state.

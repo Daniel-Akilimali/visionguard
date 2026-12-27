@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     audit_retention_days: int = Field(365, ge=30)
     static_dir: str | None = None               # serve the built dashboard from this folder
     log_level: str = "INFO"
+    # Hosts that run several copies of the API (docs/DEPLOYMENT.md, "Vercel"). Needs PostgreSQL.
+    cluster: bool = False
+    listen_database_url: str | None = None      # direct connection for LISTEN when database_url goes through a pooler
+    socket_max_s: int = 0                       # close live connections before the host does; 0 = never
+    client_ip_header: str | None = None         # only a header the host always overwrites
+    cron_secret: str | None = None
 
     @property
     def production(self) -> bool:
@@ -32,6 +38,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _refuse_unsafe_production(self) -> "Settings":
+        if self.cluster and self.database_url.startswith("sqlite"):
+            raise ValueError("VG_CLUSTER needs PostgreSQL")
         if self.production:
             if self.secret_key == DEV_SECRET or len(self.secret_key) < 32:
                 raise ValueError("VG_SECRET_KEY must be a random value of at least 32 characters in production")

@@ -17,9 +17,9 @@ Manager = require("profiles.manage")
 def _push_default(db, org_id: str) -> None:
     """Agents cache the default profile so sessions can start while offline."""
     message = {"type": "profile", "default_profile": profile_message(db, org_id)}
-    for device_id in db.scalars(select(Device.id).where(Device.org_id == org_id, Device.revoked.is_(False))):
-        if hub.online(device_id):
-            hub.run(hub.send_device(device_id, message))
+    for device in db.scalars(select(Device).where(Device.org_id == org_id, Device.revoked.is_(False))):
+        if hub.online(device):
+            hub.push(device.id, message)
 
 
 @router.get("", response_model=list[ProfileOut])

@@ -1,0 +1,17 @@
+/agent
+/docs
+/tests
+/deploy
+/.github
+/server/tests
+/scripts/*.ps1
+/scripts/*.sh
+.venv
+node_modules
+/web/dist
+__pycache__
+*.db
+*.db-*
+.env*
+*.egg-info
+.pytest_cache

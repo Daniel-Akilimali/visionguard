@@ -36,7 +36,7 @@ def summary(db: Session, org_id: str) -> dict:
                              .group_by(MonitoringSession.state)).all())
     severities = dict(db.execute(select(Event.severity, func.count()).where(Event.org_id == org_id)
                                  .group_by(Event.severity)).all())
-    devices = db.scalars(select(Device.id).where(Device.org_id == org_id, Device.revoked.is_(False))).all()
+    devices = db.scalars(select(Device).where(Device.org_id == org_id, Device.revoked.is_(False))).all()
     unreviewed = db.scalar(select(func.count()).select_from(Event).where(
         Event.org_id == org_id, Event.review_status == "unreviewed", Event.severity != "green"))
     return {

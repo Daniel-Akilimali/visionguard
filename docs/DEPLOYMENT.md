@@ -14,7 +14,7 @@ Caddy obtains the HTTPS certificate. The API applies database migrations when it
 set `VG_ALLOW_REGISTRATION=false` and run `docker compose up -d` so that others can join only by invitation.
 
 **Other hosts.** `server/Dockerfile` runs on any container platform that supports WebSockets: set the variables below and
-point it at a managed PostgreSQL. Run exactly one instance. Serve `web/dist` from the same domain and route `/api` and
+point it at a managed PostgreSQL. Run exactly one instance, or set `VG_CLUSTER=true`. Serve `web/dist` from the same domain and route `/api` and
 `/ws` to the API, or set `VG_STATIC_DIR` to let the API serve it.
 
 | Variable | Default | Meaning |
@@ -27,7 +27,32 @@ point it at a managed PostgreSQL. Run exactly one instance. Serve `web/dist` fro
 | `VG_ALLOW_REGISTRATION` | `true` | Whether strangers can create organisations |
 | `VG_DEVICE_OFFLINE_GRACE_S` | `180` | Silence before a running session is marked interrupted |
 | `VG_AUDIT_RETENTION_DAYS` | `365` | Audit log lifetime |
+| `VG_CLUSTER` | `false` | Several API instances share live state through PostgreSQL |
+| `VG_LISTEN_DATABASE_URL` | same database | Direct (unpooled) address, if `VG_DATABASE_URL` goes through a pooler |
+| `VG_SOCKET_MAX_S` | `0` (never) | Renew live connections after this many seconds |
+| `VG_CLIENT_IP_HEADER` | none | Header with the client address. Only one the host always overwrites |
+| `VG_CRON_SECRET` | none | Enables `/api/internal/maintenance` for a daily scheduled call |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxies whose client addresses are trusted. Needed for correct rate limiting |
+
+## Vercel
+
+`vercel.json` deploys the dashboard and the API as one project, with `vercel_app.py` as the API's entry point. It uses
+Vercel Services, which is in beta.
+
+```bash
+vercel link
+vercel integration add neon -e production --meta region=fra1 --no-env-pull   # PostgreSQL, next to the API
+vercel env add VG_SECRET_KEY production --sensitive                           # 64 random hex characters
+vercel env add CRON_SECRET production --sensitive
+vercel deploy --prod
+```
+
+- Production builds apply database migrations before the new version goes live.
+- Preview deployments have no database, so only their pages work.
+- Vercel ends connections after 300 seconds on the Hobby plan. The API renews them at 270 seconds and agents reconnect
+  within about a second; nothing is lost.
+- To allow sign-up by invitation only: `vercel env add VG_ALLOW_REGISTRATION production --value false`, then deploy again.
+- The Hobby plan is for non-commercial use.
 
 ## Operations
 

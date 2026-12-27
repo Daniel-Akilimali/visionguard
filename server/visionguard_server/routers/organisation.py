@@ -51,7 +51,7 @@ def update_member(user_id: str, body: MemberIn, request: Request, db: Db, user: 
         db.execute(delete(RefreshToken).where(RefreshToken.user_id == member.id))
     audit(db, "member.update", user=user, target=member.email, request=request, **changes)
     db.commit()
-    hub.run(hub.kick_user(member.id))  # live connections re-authenticate with the new role
+    hub.kick_user(member.id)  # live connections re-authenticate with the new role
     return member
 
 

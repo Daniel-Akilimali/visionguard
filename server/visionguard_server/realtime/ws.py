@@ -8,6 +8,7 @@ import logging
 import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from sqlalchemy import update
 from starlette.concurrency import run_in_threadpool
 
 from ..config import get_settings
@@ -16,7 +17,8 @@ from ..deps import user_from_token
 from ..models import Device, MonitoringSession
 from ..security import read_token
 from ..services import sessions as svc
-from .hub import DashboardConn, DeviceConn, hub
+from .bus import bus
+from .hub import ROTATE, DashboardConn, DeviceConn, hub
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -36,6 +38,11 @@ async def _receive(ws: WebSocket, timeout: float) -> dict:
     if not isinstance(msg, dict):
         raise ValueError("not an object")
     return msg
+
+
+def _rotation() -> float:
+    limit = get_settings().socket_max_s
+    return time.monotonic() + limit if limit else float("inf")
 
 
 def _db(fn):
@@ -67,13 +74,19 @@ async def agent_socket(ws: WebSocket):
     device_id, org_id, message = found
     await ws.accept()
     conn = DeviceConn(ws, org_id, device_id)
+    if bus.enabled:
+        await _db(lambda db: _claim(db, conn))
     await hub.attach_device(conn)
     await conn.send(message)
-    expires, last_saved = float(claims["exp"]), 0.0
+    expires, last_saved, rotate_at, rotated = float(claims["exp"]), 0.0, _rotation(), False
     try:
         while True:
             if time.time() > expires:
                 await ws.close(4401)
+                break
+            if time.monotonic() > rotate_at:
+                rotated = True
+                await ws.close(ROTATE)
                 break
             msg = await _receive(ws, DEVICE_SILENCE_S)
             kind = msg.get("type")
@@ -96,6 +109,9 @@ async def agent_socket(ws: WebSocket):
                 data = msg.get("data") or {}
                 conn.health = {k: data.get(k) for k in ("agent_version", "camera_connected", "fps", "outbox")}
                 await _track_session(conn, data.get("session_id"))
+                if bus.enabled and (code := await _db(lambda db: _renew(db, conn))):
+                    await ws.close(code)
+                    break
                 if time.monotonic() - last_saved > 25:
                     last_saved = time.monotonic()
                     await _db(lambda db: _seen(db, device_id, data.get("agent_version")))
@@ -111,9 +127,36 @@ async def agent_socket(ws: WebSocket):
         log.exception("agent connection failed")  # e.g. database outage: the agent keeps its queue and retries
         await hub._close(ws, 1011)
     finally:
-        if hub.detach_device(conn):
+        # In cluster mode the device may already be on another instance; the database knows.
+        if hub.detach_device(conn, announce=not bus.enabled):
             with contextlib.suppress(Exception):
                 await _db(lambda db: _seen(db, device_id, None))
+                if bus.enabled and not rotated and await _db(lambda db: _release(db, conn)):
+                    hub.announce_offline(conn)
+                await bus.drain()
+
+
+def _claim(db, conn: DeviceConn) -> None:
+    db.execute(update(Device).where(Device.id == conn.device_id).values(conn_id=conn.id, conn_seen_at=utcnow(), conn_health={}))
+    db.commit()
+
+
+def _renew(db, conn: DeviceConn) -> int | None:
+    """Returns a close code if this connection should no longer be served."""
+    d = db.get(Device, conn.device_id)
+    if d is None or d.revoked:
+        return 4403
+    if d.conn_id != conn.id:
+        return 4409  # the newest connection wins
+    d.conn_seen_at, d.conn_health = utcnow(), dict(conn.health)
+    db.commit()
+    return None
+
+
+def _release(db, conn: DeviceConn) -> bool:
+    done = db.execute(update(Device).where(Device.id == conn.device_id, Device.conn_id == conn.id).values(conn_id=None))
+    db.commit()
+    return bool(done.rowcount)
 
 
 def _seen(db, device_id: str, version: str | None) -> None:
@@ -165,6 +208,7 @@ async def dashboard_socket(ws: WebSocket):
         if not who:
             await ws.close(4401)
             return
+        rotate_at = _rotation()
         conn, expires = DashboardConn(ws, who[1], who[0]), who[2]
         hub.dashboards.add(conn)
         await ws.send_json({"type": "ready"})
@@ -176,6 +220,9 @@ async def dashboard_socket(ws: WebSocket):
         while not writer.done():
             if time.time() > expires:
                 await ws.close(4401)
+                break
+            if time.monotonic() > rotate_at:
+                await ws.close(ROTATE)
                 break
             msg = await _receive(ws, 60)  # clients ping every 20 s
             if msg.get("type") == "auth":
@@ -197,3 +244,4 @@ async def dashboard_socket(ws: WebSocket):
         if conn:
             hub.dashboards.discard(conn)
             await hub.sync_streaming()
+            await bus.drain()

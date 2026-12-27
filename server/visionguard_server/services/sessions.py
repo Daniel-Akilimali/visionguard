@@ -13,7 +13,7 @@ from visionguard_shared import EventRecord, MonitoringProfile, OutboxItem, Sessi
 
 from ..config import get_settings
 from ..db import utcnow
-from ..models import AuditLog, Device, Event, MonitoringSession, Organisation, Profile, RefreshToken, User
+from ..models import AuditLog, Device, Event, MonitoringSession, Organisation, Profile, RateHit, RefreshToken, User
 from ..realtime.hub import hub
 from ..schemas import EventOut, SessionOut
 
@@ -34,7 +34,7 @@ def counts_for(db: Session, ids: list[str]) -> dict[str, dict[str, int]]:
 
 def session_out(s: MonitoringSession, counts: dict[str, int] | None = None) -> SessionOut:
     out = SessionOut.model_validate(s)
-    out.device_name, out.device_online, out.counts = s.device.name, hub.online(s.device_id), counts or {}
+    out.device_name, out.device_online, out.counts = s.device.name, hub.online(s.device), counts or {}
     return out
 
 
@@ -156,6 +156,8 @@ def pending_stops(db: Session, device_id: str) -> list[str]:
 
 def mark_interrupted(db: Session, online_ids: set[str]) -> list[MonitoringSession]:
     """Sessions whose device vanished. If it returns, its own records restore the true state."""
+    if get_settings().cluster and not db.scalar(select(func.pg_try_advisory_xact_lock(7238001))):
+        return []  # another instance is doing it
     cutoff = utcnow() - timedelta(seconds=get_settings().device_offline_grace_s)
     rows = [s for s in db.scalars(select(MonitoringSession).where(MonitoringSession.state == SessionState.ACTIVE))
             if s.device_id not in online_ids and (s.device.last_seen_at is None or s.device.last_seen_at < cutoff)]
@@ -192,5 +194,6 @@ def apply_retention(db: Session) -> int:
                             detail={"sessions": result.rowcount, "older_than_days": org.retention_days}))
     db.execute(delete(AuditLog).where(AuditLog.at < now - timedelta(days=get_settings().audit_retention_days)))
     db.execute(delete(RefreshToken).where(RefreshToken.expires_at < now))
+    db.execute(delete(RateHit).where(RateHit.at < now - timedelta(hours=1)))
     db.commit()
     return removed

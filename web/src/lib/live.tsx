@@ -54,8 +54,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         if (m.type === "device") invalidate("devices", "summary", "sessions");
         listeners.current.forEach((fn) => fn(m));
       };
-      ws.onclose = () => {
-        timers.forEach(clearInterval); setConnected(false);
+      ws.onclose = (e) => {
+        timers.forEach(clearInterval);
+        if (e.code === 1001 && !stopped) { retry = window.setTimeout(open, 100); return; }  // planned renewal by the host
+        setConnected(false);
         if (!stopped) { retry = window.setTimeout(open, delay); delay = Math.min(delay * 2, 15_000); }
       };
     }

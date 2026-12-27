@@ -20,7 +20,7 @@ router = APIRouter(tags=["devices"])
 
 def device_out(d: Device) -> DeviceOut:
     out = DeviceOut.model_validate(d)
-    out.online, out.health = hub.online(d.id), hub.health(d.id)
+    out.online, out.health = hub.online(d), hub.health(d)
     return out
 
 
@@ -60,7 +60,7 @@ def revoke(device_id: str, request: Request, db: Db, user: User = require("devic
     ).values(state=SessionState.INTERRUPTED.value, ended_at=utcnow(), end_reason="device_removed"))
     audit(db, "device.revoke", user=user, target=d.name, request=request)
     db.commit()
-    hub.run(hub.kick_device(d.id))
+    hub.kick_device(d.id)
 
 
 @router.post("/api/agent/pair")

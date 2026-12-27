@@ -10,3 +10,8 @@ __pycache__/
 *.db-wal
 .env
 *.log
+
+.vercel
+
+.vercel
+.env*
