@@ -47,6 +47,9 @@ vercel env add CRON_SECRET production --sensitive
 vercel deploy --prod
 ```
 
+- **Updates:** connect the repository once with `vercel git connect`. Each push to `main` is then built by Vercel, and a
+  deployment check holds the live site on the previous version until the CI job `ready-for-production` passes.
+- A held version has already updated the database, so migrations must keep working with the previous version.
 - Production builds apply database migrations before the new version goes live.
 - Preview deployments have no database, so only their pages work.
 - Vercel ends connections after 300 seconds on the Hobby plan. The API renews them at 270 seconds and agents reconnect

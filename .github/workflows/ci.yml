@@ -52,3 +52,9 @@ jobs:
           docker compose up -d --build --wait --wait-timeout 180
           curl -fsk https://localhost/readyz
           curl -fsk https://localhost/ | grep -q VisionGuard
+  ready-for-production:
+    # Vercel builds every push to main, but the live site switches to the new version only when this job passes.
+    needs: [server, agent, web, images]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "All checks passed"
