@@ -136,7 +136,10 @@ async def test_remote_request_needs_local_consent_and_events_arrive(world):
 
 
 async def _state(http, sid, want):
-    return (await get_session(http, sid))["state"] == want
+    r = await http.get(f"/api/sessions/{sid}")
+    if r.status_code == 404:  # a session started on the device is unknown here until its first message arrives
+        return False
+    return r.raise_for_status().json()["state"] == want
 
 
 async def test_declined_request(world):
