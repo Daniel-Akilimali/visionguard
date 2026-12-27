@@ -24,8 +24,8 @@ export function EventTable({ events, onOpen, showSession, selection }: { events:
       {showSession && <td className="max-w-56 truncate text-soft">{sessionName({ title: e.session_title, subject_label: e.subject_label, device_name: e.device_name })}</td>}
       <td><Review e={e} /></td></tr>))}</Table>;
 }
-const DETAIL: Record<string, string> = { yaw: "Left/right angle", pitch: "Up/down angle", roll: "Tilt", direction: "Direction", faces: "Faces visible", gaze_x: "Horizontal gaze", gaze_y: "Vertical gaze", reason: "Reason", beyond_tracking_range: "Turned beyond trackable range" };
-const show = (k: string, v: unknown) => typeof v === "boolean" ? (v ? "Yes" : "No") : ["yaw", "pitch", "roll"].includes(k) ? `${v}°` : String(v).replaceAll("_", " ");
+const DETAIL: Record<string, string> = { yaw: "Left/right angle", pitch: "Up/down angle", roll: "Tilt", direction: "Direction", faces: "Faces visible", phone_match: "Phone match", gaze_x: "Horizontal gaze", gaze_y: "Vertical gaze", reason: "Reason", beyond_tracking_range: "Turned beyond trackable range" };
+const show = (k: string, v: unknown) => typeof v === "boolean" ? (v ? "Yes" : "No") : ["yaw", "pitch", "roll"].includes(k) ? `${v}°` : k === "phone_match" ? `${v}%` : String(v).replaceAll("_", " ");
 
 export function EventDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const { can } = useAuth(), client = useQueryClient(), toast = useToast();

@@ -9,7 +9,7 @@ Done means implemented and tested as described in [TESTING.md](TESTING.md).
 | 3 | Camera agent: discovery, selection, capture, reconnection | done; physical unplugging not tried |
 | 4 | Face tracking, landmarks, head pose, presence | done; accuracy checked on one person only |
 | 5 | Gaze estimation | done; accuracy not measured |
-| 6 | Multiple faces | done; not tried with two real people |
+| 6 | Multiple faces | done; measured on photos, not tried with two people at the webcam |
 | 7 | Event engine: smoothing, durations, merging, escalation | done |
 | 8 | Local console, live overlay, consent | done |
 | 9 | Cloud backend, authentication, roles, organisations | done |
@@ -24,6 +24,7 @@ Done means implemented and tested as described in [TESTING.md](TESTING.md).
 | 18 | Windows desktop package and installer | done; not code-signed |
 | 19 | Linux agent | tests pass in CI; not tried with a webcam |
 | 20 | Vercel hosting, several API instances | done |
+| 21 | Phone detection | done; measured on photos, not tried with a phone at the webcam |
 
 ## Next
 

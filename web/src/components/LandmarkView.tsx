@@ -17,6 +17,8 @@ export function LandmarkView({ data }: { data: Telemetry | null }) {
       for (const [x, y, dx, dy] of [[a, b, 1, 1], [d, b, -1, 1], [a, e, 1, -1], [d, e, -1, -1]]) { g.moveTo(x + dx * n, y); g.lineTo(x, y); g.lineTo(x, y + dy * n); }
       g.stroke();
     });
+    g.font = "600 30px sans-serif"; g.fillStyle = g.strokeStyle = COLOR.red; g.lineWidth = 5;
+    data.phone_boxes?.forEach(([x0, y0, x1, y1]) => { g.strokeRect(x0 * w, y0 * h, (x1 - x0) * w, (y1 - y0) * h); g.fillText("Phone", x0 * w, Math.max(y0 * h - 10, 30)); });
     const p = data.landmarks;
     if (p) {
       g.strokeStyle = "#3ec4d6"; g.lineWidth = 2; g.lineCap = "round"; g.beginPath();
@@ -24,5 +26,5 @@ export function LandmarkView({ data }: { data: Telemetry | null }) {
       g.stroke();
     }
   }, [data]);
-  return <canvas ref={ref} role="img" aria-label={data?.faces ? "Outline of the detected face" : "No face detected"} className="size-full object-contain" />;
+  return <canvas ref={ref} role="img" aria-label={(data?.faces ? "Outline of the detected face" : "No face detected") + (data?.phones ? ", phone visible" : "")} className="size-full object-contain" />;
 }

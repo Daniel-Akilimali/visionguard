@@ -1,0 +1,15 @@
+# Repeats the detection measurements in docs/TESTING.md. Started by hand from the Actions page.
+name: Evaluate detection
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libgles2
+      - run: pip install -q -e ./shared -e ./agent
+      - run: python scripts/evaluate_faces.py
+      - run: python scripts/evaluate_phone.py dfine_s_obj2coco@448 --views

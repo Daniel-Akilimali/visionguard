@@ -6,7 +6,7 @@ import pytest
 from visionguard_agent.vision import gaze as gz
 from visionguard_agent.vision import head_pose as hp
 from visionguard_agent.vision.analyzer import NeutralCalibrator
-from visionguard_agent.vision.landmarks import deduplicate
+from visionguard_agent.vision.landmarks import FaceLandmarkDetector, deduplicate
 from visionguard_agent.vision.preprocess import LowLightCorrector, classify_lighting, fit, measure_brightness
 from visionguard_agent.vision.presence import PresenceMonitor
 from visionguard_agent.vision.smoothing import OneEuro
@@ -122,6 +122,19 @@ def test_duplicate_detections_count_once():
     a = np.array([[0, 0], [100, 100]], np.float32)
     faces = [Face(a, None), Face(a + 5, None), Face(a + 300, None)]
     assert len(deduplicate(faces)) == 2
+
+
+def test_box_on_a_tracked_face_is_the_same_person():
+    tracked = Face(np.array([[0, 0], [50, 50], [100, 100]], np.float32), np.eye(4))
+    box = lambda x, y, s: Face(np.array([[x, y], [x + s, y + s]], np.float32), None)
+    assert deduplicate([tracked, box(20, 30, 45)]) == [tracked]
+    assert len(deduplicate([tracked, box(85, 0, 60)])) == 2
+
+
+def test_detectors_load_and_find_nobody_in_an_empty_picture():
+    d = FaceLandmarkDetector()
+    assert d.detect(np.full((360, 640, 3), 128, np.uint8), 0.0) == []
+    d.close()
 
 
 def test_lighting_and_resolution_handling():

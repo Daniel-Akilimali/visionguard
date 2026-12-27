@@ -1,9 +1,9 @@
 export const EVENT_NAMES: Record<string, string> = {
   FACE_DETECTED: "Face detected", FACE_NOT_DETECTED: "Face not visible", HEAD_TURN_LEFT: "Head turned left", HEAD_TURN_RIGHT: "Head turned right",
-  HEAD_DOWN: "Head down", HEAD_UP: "Head up", LOOKING_AWAY: "Looking away", MULTIPLE_FACES: "Multiple faces",
+  HEAD_DOWN: "Head down", HEAD_UP: "Head up", LOOKING_AWAY: "Looking away", MULTIPLE_FACES: "Multiple faces", PHONE_DETECTED: "Phone visible",
   CAMERA_DISCONNECTED: "Camera disconnected", MONITORING_INTERRUPTED: "Monitoring interrupted",
 };
-export const CATEGORY_NAMES: Record<string, string> = { presence: "Presence", head_pose: "Head direction", gaze: "Gaze", multiple_faces: "Number of faces", system: "Camera and system" };
+export const CATEGORY_NAMES: Record<string, string> = { presence: "Presence", head_pose: "Head direction", gaze: "Gaze", multiple_faces: "Number of faces", phone: "Mobile phone", system: "Camera and system" };
 export const SEVERITY_NAMES: Record<string, string> = { green: "Normal", yellow: "Notice", red: "High priority" };
 export const OUTCOME_NAMES: Record<string, string> = { no_concern: "No concern", follow_up: "Follow up", inconclusive: "Inconclusive" };
 export const STATE_NAMES: Record<string, string> = { awaiting_consent: "Waiting for consent", active: "Live", ended: "Ended", declined: "Declined", cancelled: "Cancelled", interrupted: "Interrupted" };

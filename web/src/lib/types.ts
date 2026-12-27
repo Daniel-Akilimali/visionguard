@@ -18,14 +18,14 @@ export interface EventDetail extends MonitorEvent { reviewer_name: string | null
 export interface Page<T> { total: number; items: T[] }
 export interface Rule { enabled: boolean; severity: Severity; min_duration_s: number; cooldown_s: number; escalate_after_s: number | null }
 export interface ProfileConfig {
-  modules: { presence: boolean; head_pose: boolean; gaze: boolean; multiple_faces: boolean }; sensitivity: number;
-  thresholds: { head_yaw_deg: number; head_up_deg: number; head_down_deg: number; gaze_horizontal: number; gaze_vertical: number; multiple_faces_min: number };
+  modules: { presence: boolean; head_pose: boolean; gaze: boolean; multiple_faces: boolean; phone: boolean }; sensitivity: number;
+  thresholds: { head_yaw_deg: number; head_up_deg: number; head_down_deg: number; gaze_horizontal: number; gaze_vertical: number; multiple_faces_min: number; phone_confidence: number };
   smoothing: number; release_s: number; calibration_s: number; target_fps: number; share_landmarks: boolean; rules: Record<string, Rule>;
 }
 export interface Profile { id: string; name: string; description: string; is_default: boolean; config: ProfileConfig; updated_at: string }
 export interface Telemetry {
   session_id: string; status: string; severity: Severity; level: number; fps: number; frame_ms: number; camera: { name: string; resolution: string | null; connected: boolean };
-  counts: Record<Severity, number>; faces: number; head: string; gaze: string; presence: string; lighting: string; pose: [number, number, number] | null; gaze_xy: [number, number] | null;
+  counts: Record<Severity, number>; faces: number; phones?: number; phone_boxes?: [number, number, number, number][]; head: string; gaze: string; presence: string; lighting: string; pose: [number, number, number] | null; gaze_xy: [number, number] | null;
   calibrating: boolean; aspect?: number; boxes?: [number, number, number, number][]; landmarks?: number[]; error: string | null;
 }
 export interface Summary { sessions_total: number; sessions_active: number; devices_total: number; devices_online: number; events_total: number; events_warning: number; events_high: number; events_unreviewed: number }

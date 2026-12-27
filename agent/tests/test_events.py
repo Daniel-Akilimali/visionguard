@@ -39,7 +39,7 @@ def test_continuous_behaviour_is_one_event_with_true_duration(clip):
 
 
 def test_brief_detection_dropout_does_not_split(clip):
-    clip.run(2, head="down"); clip.run(0.4); clip.run(2, head="down"); clip.run(2)
+    clip.run(1.6, head="down"); clip.run(0.4); clip.run(1.6, head="down"); clip.run(2)
     assert kinds(clip.updates) == [("opened", "HEAD_DOWN"), ("closed", "HEAD_DOWN")]
 
 
@@ -118,3 +118,14 @@ def test_finish_closes_open_events(clip):
     o = obs(clip.t)
     done = clip.engine.finish(o.t, o.wall)
     assert kinds(done) == [("closed", "HEAD_TURN_LEFT")] and done[0].event.ended_at
+
+
+def test_lowered_head_is_noticed_after_a_second_and_red_after_four(clip):
+    clip.run(3, head="down"); clip.run(2, faces=0, head="down", carried=True)  # bowed until the face is lost
+    assert kinds(clip.updates) == [("opened", "HEAD_DOWN"), ("escalated", "HEAD_DOWN")]
+    assert clip.updates[1].event.duration_s == pytest.approx(4, abs=0.2)
+
+
+def test_a_single_face_scan_is_not_a_second_person(clip):
+    clip.run(0.5, faces=2); clip.run(2)
+    assert clip.updates == []

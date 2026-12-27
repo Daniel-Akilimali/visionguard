@@ -159,6 +159,7 @@ class EventEngine:
             EventType.FACE_NOT_DETECTED: m.presence and obs.camera_ok and obs.face_count == 0 and not carried,
             EventType.MULTIPLE_FACES: m.multiple_faces and obs.camera_ok
                                       and obs.face_count >= self.profile.thresholds.multiple_faces_min,
+            EventType.PHONE_DETECTED: m.phone and obs.camera_ok and bool(obs.extras.get("phones")),
             # Gaze is unreliable on a turned head, and the head event already covers that behaviour.
             EventType.LOOKING_AWAY: m.gaze and judge and head == "forward" and gaze not in ("center", "closed"),
         }
@@ -177,6 +178,8 @@ class EventEngine:
             d = {"direction": obs.extras.get("gaze"), "gaze_x": round(obs.gaze.x, 2), "gaze_y": round(obs.gaze.y, 2)}
         elif type_ == EventType.MULTIPLE_FACES:
             d = {"faces": obs.face_count}
+        elif type_ == EventType.PHONE_DETECTED:
+            d = {"phone_match": round(max(obs.extras["phones"]) * 100)}
         return d
 
     # -- main entry ---------------------------------------------------------
@@ -228,9 +231,9 @@ class EventEngine:
     @property
     def pending(self) -> tuple[EventType, float, bool] | None:
         """The most relevant ongoing behaviour: (type, progress to event 0..1, already raised)."""
-        live = [(t, tr.pending_progress, tr.active) for t, tr in self._trackers.items()
+        live = [(t, tr.pending_progress, tr.active, tr.rule.severity == Severity.RED) for t, tr in self._trackers.items()
                 if tr.pending_progress > 0 and t != EventType.FACE_DETECTED]
-        return max(live, key=lambda x: (x[2], x[1])) if live else None
+        return max(live, key=lambda x: (x[2], x[3], x[1]))[:3] if live else None
 
     @property
     def active_severity(self) -> Severity:

@@ -9,8 +9,12 @@ import numpy as np
 
 @dataclass(slots=True)
 class Face:
-    points: np.ndarray            # (478, 2) pixel coordinates
+    points: np.ndarray            # (478, 2) pixel coordinates; only two box corners if not tracked
     transform: np.ndarray | None  # 4x4 head transform (canonical face -> camera space)
+
+    @property
+    def tracked(self) -> bool:
+        return len(self.points) > 2
 
     @property
     def box(self) -> tuple[float, float, float, float]:

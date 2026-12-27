@@ -32,7 +32,10 @@ cd web;    npm run build                                       # type check and 
 |---|---|
 | Packaged agent, live session, nobody watching (no face in view) | about 40% of one core, 151 MB |
 | Tracking a face, model time per frame | about 25 ms |
-| Counting faces, per scan (twice a second) | about 35 ms |
+| Counting faces, per scan (twice a second) | about 45 ms |
+| Looking for a phone, per look (own thread) | about 600 ms, with a pause of 0.3 to 1.5 s between looks |
+| From a phone appearing to the event, two runs with still photos | 1.8 s and 1.1 s |
+| Whole agent with a face, live preview and phone detection | about 95% of one core, 470 MB, 11.6 frames per second |
 | Analysed frames per second on the physical webcam | about 10 (target 12) |
 
 With a headless browser rendering two live views on the same laptop, throughput fell to 6 or 7 frames per second. Event
@@ -54,11 +57,37 @@ predictions.
 changed in software. The clip was also used during development: it exposed a calibration fault (30 / 40 before the fix), so
 these are not independent accuracy figures. They do not predict performance for other people.
 
+## Phone and second-face detection
+
+Measured on public photos reduced to webcam size, with a person close to the camera. Repeat with **Actions > Evaluate
+detection**, or `scripts/evaluate_phone.py` and `scripts/evaluate_faces.py`.
+
+| Phone, per single photo (two looks: whole picture and hands) | Found | Reported without a phone |
+|---|---|---|
+| COCO val2017: 83 with a phone, 300 without, half of those with a remote, book, laptop, mouse or cup | 86% | 4.0% |
+| Open Images: 82 with a phone | 99% | see below |
+
+The agent needs a clear look (score 0.80; reported in 0.3% of the COCO photos without a phone) or two of three looks at 0.50.
+How far that lowers false alarms on video has not been measured: an object that looks like a phone keeps looking like one. Of
+the 26 Open Images photos without a phone, 17 were still reported. Viewed one by one, most show another handheld
+device: GPS units, music players, an e-reader, a camera, a calculator.
+
+Nine other models or sizes were compared on the same photos. YOLOX-S found 73% of the COCO phones, YOLOX-Tiny 57% and
+D-FINE-N 42% at the same score of 0.50. The input size and minimum phone size were chosen on these photos too, so expect
+somewhat lower figures elsewhere.
+
+| Second face, by its share of the picture height | 5-10% (9 photos) | 10-20% (50) | over 20% (241) | False, 300 photos with one face |
+|---|---|---|---|---|
+| Before (landmark model) | 0% | 16% | 62% | 0.3% |
+| Now | 56% | 64% | 85% | 3.3% |
+
 ## Not tested
+
+- **Phone detection on live webcam video** with real people, hands, phone types and lighting. All figures above are for photos.
 
 - **Accuracy across people**, skin tones, glasses, head coverings, ages, disabilities, rooms and camera heights.
 - **Gaze accuracy.** Direction logic is tested on known geometry; no labelled gaze data was available.
-- **Two real people in view.** Event logic is tested; detection of a second real face has not been tried.
+- **Two real people at the webcam.** Measured on photos only.
 - **A person in front of the physical webcam.** Nobody was in view during those runs, so they covered capture, absence
   events and delivery. Face tracking was exercised on the reference video.
 - **Physically unplugging** the camera.

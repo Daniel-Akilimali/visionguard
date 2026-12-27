@@ -28,6 +28,7 @@ LABELS = {
     EventType.HEAD_UP: "HEAD UP",
     EventType.LOOKING_AWAY: "LOOKING AWAY",
     EventType.MULTIPLE_FACES: "MULTIPLE FACES",
+    EventType.PHONE_DETECTED: "PHONE VISIBLE",
     EventType.CAMERA_DISCONNECTED: "CAMERA DISCONNECTED",
 }
 
@@ -167,13 +168,14 @@ class MonitoringPipeline:
                 "camera": {"name": self.camera.device.name, "resolution": self.camera.resolution,
                            "connected": bool(a and a.observation.camera_ok)},
                 "counts": {k: self._counts.get(k, 0) for k in ("green", "yellow", "red")},
-                "faces": 0, "head": "unknown", "gaze": "unknown", "presence": "unknown", "lighting": "unknown",
-                "pose": None, "gaze_xy": None, "calibrating": False, "error": self.error,
+                "faces": 0, "phones": 0, "head": "unknown", "gaze": "unknown", "presence": "unknown", "lighting": "unknown",
+                "pose": None, "gaze_xy": None, "calibrating": False,
+                "error": self.error or (self._analyzer.problem if self._analyzer else None),
             }
             if a is None:
                 return data
             o = a.observation
-            data |= {"faces": o.face_count, "head": a.head, "gaze": a.gaze, "presence": a.presence,
+            data |= {"faces": o.face_count, "phones": len(a.phones), "head": a.head, "gaze": a.gaze, "presence": a.presence,
                      "lighting": a.lighting, "calibrating": o.calibrating}
             if o.pose:
                 data["pose"] = [round(o.pose.yaw, 1), round(o.pose.pitch, 1), round(o.pose.roll, 1)]
@@ -184,6 +186,7 @@ class MonitoringPipeline:
                 data["aspect"] = round(w / h, 3)
                 data["boxes"] = [[round(b[0] / w, 3), round(b[1] / h, 3), round(b[2] / w, 3), round(b[3] / h, 3)]
                                  for b in (f.box for f in a.faces)]
+                data["phone_boxes"] = [[round(min(max(v, 0), 1), 3) for v in p.box] for p in a.phones]
                 if a.primary is not None and self.profile.share_landmarks:
                     pts = a.primary.points[list(outline()[0])] / (w, h) * 1000
                     data["landmarks"] = pts.round().astype(int).ravel().tolist()

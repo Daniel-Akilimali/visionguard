@@ -13,6 +13,7 @@ from visionguard_shared import EventType, MonitoringProfile
 from . import gaze as gz
 from . import head_pose as hp
 from .landmarks import FaceLandmarkDetector
+from .phone import Phone, PhoneWatcher
 from .preprocess import LowLightCorrector, classify_lighting, fit, measure_brightness
 from .presence import PresenceMonitor
 from .smoothing import VectorSmoother
@@ -22,7 +23,7 @@ MAX_POSE_OFFSET = 15.0   # degrees; beyond this it is a behaviour, not camera pl
 MAX_GAZE_OFFSET = 0.2
 CALIBRATION_RANGE = 20.0  # degrees from the camera axis that can still be a neutral pose
 CALIBRATION_SPREAD = 8.0  # degrees of movement allowed while calibrating
-CARRY_TURN_S = 4.0       # how long a turn beyond the trackable range is still reported as a turn
+CARRY_TURN_S = 4.0       # how long a turned or lowered head beyond the trackable range is still reported as such
 
 
 def _clamp(v: float, limit: float) -> float:
@@ -85,11 +86,13 @@ class FrameAnalysis:
     gaze: str = "unknown"
     presence: str = "unknown"
     lighting: str = "unknown"
+    phones: list[Phone] = field(default_factory=list)
 
 
 class FrameAnalyzer:
     def __init__(self, profile: MonitoringProfile, detector: FaceLandmarkDetector | None = None,
-                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
+                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc), phones: PhoneWatcher | None = None):
+        self._phones = phones or (PhoneWatcher() if detector is None else None)
         self._detector = detector or FaceLandmarkDetector()
         self._now = now
         self._light = LowLightCorrector()
@@ -108,6 +111,13 @@ class FrameAnalyzer:
         self._turn_pose: HeadPose | None = None
         if hasattr(self._detector, "scan_enabled"):
             self._detector.scan_enabled = profile.modules.multiple_faces
+        if self._phones:
+            wanted = profile.thresholds.phone_confidence / profile.sensitivity
+            self._phones.configure(profile.modules.phone, min(max(wanted, 0.2), 0.95))
+
+    @property
+    def problem(self) -> str | None:
+        return self._phones.error if self._phones and self._phones.enabled else None
 
     def camera_lost(self, t: float) -> FrameAnalysis:
         state = self._presence.update(t, False, 0)
@@ -115,9 +125,10 @@ class FrameAnalyzer:
 
     def analyze(self, frame: np.ndarray, t: float) -> FrameAnalysis:
         p, thr = self.profile, self.profile.thresholds
-        frame = fit(frame)
+        original, frame = frame, fit(frame)
         faces = self._detector.detect(self._light(frame, self._brightness), t)
-        primary = faces[0] if faces else None
+        primary = faces[0] if faces and faces[0].tracked else None
+        phones = self._look_for_phones(original, primary, frame.shape[1])
         # Used to correct the *next* frame: lighting changes slowly, and the face box is only known now.
         self._brightness = measure_brightness(frame, primary.box if primary else None)
         lighting = classify_lighting(self._brightness)
@@ -148,11 +159,11 @@ class FrameAnalyzer:
         if pose:
             self._head = hp.classify_head(pose, thr.head_yaw_deg / s, thr.head_up_deg / s,
                                           thr.head_down_deg / s, self._head)
-            self._turn_seen_t = t if self._head in (hp.LEFT, hp.RIGHT) else None
+            self._turn_seen_t = t if self._head in (hp.LEFT, hp.RIGHT, hp.DOWN) else None
             self._turn_pose = pose
         elif self._turn_seen_t is not None and t - self._turn_seen_t <= CARRY_TURN_S:
-            # The face vanished mid-turn: near-profile views cannot be tracked, so this is most
-            # likely the same turn continuing. After the limit it is reported as an absence.
+            # The face vanished mid-turn: near-profile and bowed heads cannot be tracked, so this is most
+            # likely the same movement continuing. After the limit it is reported as an absence.
             carried, pose = True, self._turn_pose
         else:
             self._head, self._turn_seen_t = hp.FORWARD, None
@@ -162,12 +173,21 @@ class FrameAnalyzer:
         obs = Observation(
             t=t, wall=self._now(), face_count=len(faces), pose=pose, gaze=gaze,
             quality=self._quality(primary, frame.shape), calibrating=calibrating,
-            extras={"head": self._head, "gaze": self._gaze, "carried": carried},
+            extras={"head": self._head, "gaze": self._gaze, "carried": carried,
+                    "phones": [p.score for p in phones]},
         )
         return FrameAnalysis(
             obs, faces, primary, frame,
             head=self._head if pose else "unknown", gaze=self._gaze if gaze else "unknown",
-            presence=self._presence.update(t, True, len(faces)), lighting=lighting)
+            presence=self._presence.update(t, True, len(faces)), lighting=lighting, phones=phones)
+
+    def _look_for_phones(self, frame: np.ndarray, primary: Face | None, width: int) -> list[Phone]:
+        if self._phones is None:
+            return []
+        if self._phones.wants_frame:
+            person_x = (primary.box[0] + primary.box[2]) / 2 / width if primary else None
+            self._phones.offer(self._light(frame, self._brightness), person_x)
+        return self._phones.phones()
 
     def _quality(self, face: Face | None, shape) -> float:
         light = float(np.clip((self._brightness - 15) / 60, 0.2, 1.0))
@@ -178,3 +198,5 @@ class FrameAnalyzer:
 
     def close(self) -> None:
         self._detector.close()
+        if self._phones:
+            self._phones.close()

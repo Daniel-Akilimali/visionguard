@@ -4,7 +4,9 @@
 flowchart LR
   subgraph PC[Monitored computer]
     Cam[Webcam] --> Cap[Capture thread]
-    Cap --> An[Analyzer: landmarks, head pose, gaze, presence]
+    Cap --> An[Analyzer: landmarks, head pose, gaze, presence, other faces]
+    Cap --> Ph[Phone detector, own thread]
+    Ph --> En
     An --> En[Event engine]
     En --> DB[(SQLite: events + outbox)]
     An --> Pv[Loopback preview 127.0.0.1:8765]
@@ -24,7 +26,8 @@ flowchart LR
 | Module | Responsibility |
 |---|---|
 | `camera/` | Device names and selection; newest-frame capture thread; reconnects after unplugging or a stuck driver |
-| `vision/landmarks.py` | MediaPipe Face Landmarker: a single-face tracker for the person, plus a slower scan that counts faces |
+| `vision/landmarks.py` | MediaPipe Face Landmarker: a single-face tracker for the person. A YuNet scan twice a second counts faces, including distant ones |
+| `vision/phone.py` | D-FINE-S object detector on its own thread. Alternates between the whole picture and the area around the hands; a phone needs one clear look or two of three |
 | `vision/head_pose.py`, `gaze.py`, `presence.py` | Pure functions and small state machines, each testable alone |
 | `vision/analyzer.py` | Low-light correction, smoothing (One-Euro filter), neutral-pose calibration, hysteresis |
 | `events/engine.py` | Observations to deduplicated events. No knowledge of camera, cloud or use case |

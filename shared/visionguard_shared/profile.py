@@ -27,15 +27,17 @@ class Modules(_Strict):
     head_pose: bool = True
     gaze: bool = True
     multiple_faces: bool = True
+    phone: bool = True
 
 
 class Thresholds(_Strict):
     head_yaw_deg: float = Field(25, ge=5, le=80)
     head_up_deg: float = Field(16, ge=5, le=60)
-    head_down_deg: float = Field(16, ge=5, le=60)
+    head_down_deg: float = Field(12, ge=5, le=60)
     gaze_horizontal: float = Field(0.30, ge=0.05, le=1)
     gaze_vertical: float = Field(0.16, ge=0.03, le=1)
     multiple_faces_min: int = Field(2, ge=2, le=4)
+    phone_confidence: float = Field(0.5, ge=0.2, le=0.95, description="How sure the phone detector must be; lower finds more and errs more")
 
 
 def _default_rules() -> dict[EventType, EventRule]:
@@ -45,10 +47,13 @@ def _default_rules() -> dict[EventType, EventRule]:
         t.FACE_NOT_DETECTED: r(severity=y, min_duration_s=2, cooldown_s=3, escalate_after_s=10),
         t.HEAD_TURN_LEFT: r(severity=y, min_duration_s=1.5, cooldown_s=5, escalate_after_s=8),
         t.HEAD_TURN_RIGHT: r(severity=y, min_duration_s=1.5, cooldown_s=5, escalate_after_s=8),
-        t.HEAD_DOWN: r(severity=y, min_duration_s=2, cooldown_s=5, escalate_after_s=12),
+        t.HEAD_DOWN: r(severity=y, min_duration_s=1, cooldown_s=5, escalate_after_s=4),
         t.HEAD_UP: r(severity=y, min_duration_s=2, cooldown_s=5, escalate_after_s=12),
         t.LOOKING_AWAY: r(severity=y, min_duration_s=2, cooldown_s=5, escalate_after_s=12),
-        t.MULTIPLE_FACES: r(severity=red, min_duration_s=1, cooldown_s=5),
+        # Longer than one face scan, so that two scans in a row must agree.
+        t.MULTIPLE_FACES: r(severity=red, min_duration_s=0.7, cooldown_s=5),
+        # The detector itself waits for a second look before it reports a phone.
+        t.PHONE_DETECTED: r(severity=red, min_duration_s=0, cooldown_s=10),
         t.CAMERA_DISCONNECTED: r(severity=red, min_duration_s=1, cooldown_s=0),
         t.MONITORING_INTERRUPTED: r(severity=red, min_duration_s=0, cooldown_s=0),
     }

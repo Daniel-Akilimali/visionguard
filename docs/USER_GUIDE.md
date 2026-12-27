@@ -42,9 +42,11 @@ Questions worth asking before reaching a conclusion:
 |---|---|---|
 | Face not visible | no face for 2 s | after 10 s |
 | Head turned left / right | more than 25° for 1.5 s | after 8 s |
-| Head up / down | more than 16° for 2 s | after 12 s |
+| **Phone visible** | a phone in the hands or anywhere in view, seen clearly once or in two of three looks (about every 1 to 2 s) | immediately |
+| Head down | more than 12° for 1 s | after 4 s |
+| Head up | more than 16° for 2 s | after 12 s |
 | Looking away | eyes off centre for 2 s, head forward | after 12 s |
-| Multiple faces | two or more for 1 s | immediately |
+| Multiple faces | two or more in two face scans (about 1 s) | immediately |
 | Camera disconnected | no image for about 3 s | immediately |
 | Monitoring interrupted | agent stopped, or computer slept | immediately |
 | Face detected | a face appears (normal) | never |
@@ -55,10 +57,16 @@ as *episodes*. All of these values can be changed under **Monitoring profiles**.
 ## Known limits
 
 - **Gaze is approximate.** Glasses, glare and low cameras reduce it. Do not rely on a gaze event alone.
-- Beyond roughly 45 to 60° of head turn the face can no longer be tracked. The turn is assumed to continue for up to 4 s,
+- **A phone is found only if the camera sees it.** One held below the desk or out of the picture cannot be detected; *Head down*
+  and *Looking away* are the signs then. Dark phones on dark clothes, and phones seen edge-on or mostly covered by a hand, can
+  be missed.
+- Other handheld devices (music player, GPS, e-reader, calculator, small camera) are often reported as a phone. Check what it
+  was before reaching a conclusion. If an object in the room is mistaken for a phone, move it, or raise *Phone certainty*.
+- Beyond roughly 45 to 60° of head turn the face can no longer be tracked. A turn or a lowered head is assumed to continue for up to 4 s,
   then reported as *Face not visible*.
 - Fast movement in dim light can lose the face briefly.
-- A second person is noticed only if their face is visible and large enough, not from behind or far away.
+- A second person is noticed only if their face is visible and at least about 5% of the picture height, not from behind. A
+  portrait on the wall or a face on a screen counts as a face: keep them out of view.
 - Head down includes ordinary writing. For handwritten work, raise the head-down duration or switch that event off.
 
 ## Roles

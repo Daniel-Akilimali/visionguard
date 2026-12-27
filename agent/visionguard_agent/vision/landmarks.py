@@ -10,6 +10,9 @@ import numpy as np
 from .types import Face
 
 MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "face_landmarker.task"
+FACE_BOX_PATH = MODEL_PATH.with_name("face_yunet.onnx")
+BOX_SCORE = 0.7
+MIN_FACE = 0.05  # share of the picture height; smaller faces are background
 
 
 def _iou(a, b) -> float:
@@ -20,11 +23,16 @@ def _iou(a, b) -> float:
     return inter / union if union > 0 else 0.0
 
 
+def _centre_in(a, b) -> bool:
+    x, y = (a[0] + a[2]) / 2, (a[1] + a[3]) / 2
+    return b[0] <= x <= b[2] and b[1] <= y <= b[3]
+
+
 def deduplicate(faces: list[Face], max_iou: float = 0.4) -> list[Face]:
-    """The tracker can briefly lock two landmark sets onto one face; count that as one person."""
+    """Two landmark sets, or landmarks and a plain box, on one face count as one person."""
     kept: list[Face] = []
     for face in faces:
-        if all(_iou(face.box, other.box) < max_iou for other in kept):
+        if all(_iou(face.box, k.box) < max_iou and (face.tracked or not _centre_in(face.box, k.box)) for k in kept):
             kept.append(face)
     return kept
 
@@ -34,6 +42,8 @@ class FaceLandmarkDetector:
 
     A single-face tracker keeps its lock through larger head turns than a multi-face one,
     and avoids running the detector on every frame just to look for more people.
+    The scan uses a face detector (YuNet) that also finds small, distant and partly turned faces,
+    which the landmark model is not made for.
     """
 
     def __init__(self, max_faces: int = 4, scan_interval_s: float = 0.5, model_path: Path = MODEL_PATH):
@@ -51,6 +61,8 @@ class FaceLandmarkDetector:
 
         self._tracker = create(vision.RunningMode.VIDEO, 1, 0.5, 0.4, 0.4)
         self._scanner = create(vision.RunningMode.IMAGE, max_faces, 0.5, 0.5, 0.5)
+        self._boxes = cv2.FaceDetectorYN.create("onnx", np.frombuffer(FACE_BOX_PATH.read_bytes(), np.uint8),
+                                                np.empty(0, np.uint8), (320, 320), BOX_SCORE)
         self.scan_interval_s = scan_interval_s
         self.scan_enabled = True
         self._last_ms = -1
@@ -70,10 +82,20 @@ class FaceLandmarkDetector:
             self._others = []
         elif t >= self._next_scan:
             self._next_scan = t + self.scan_interval_s
-            self._others = self._to_faces(self._scanner.detect(image), w, h)
-        if not primary and not self._others:
-            return []
-        return deduplicate(primary + self._others)
+            # Without a tracked person the landmark scan may find them again at once.
+            found = [] if primary else self._to_faces(self._scanner.detect(image), w, h)
+            # Compared now, not later: the person may have moved by the next frame.
+            self._others = deduplicate(primary + found + self.find_boxes(frame_bgr))[len(primary):]
+        faces = deduplicate(primary + self._others)
+        # One face without landmarks cannot be measured: treated as not visible, like a face turned away.
+        return faces if len(faces) > 1 or (faces and faces[0].tracked) else []
+
+    def find_boxes(self, frame_bgr: np.ndarray) -> list[Face]:
+        h, w = frame_bgr.shape[:2]
+        self._boxes.setInputSize((w, h))
+        found = self._boxes.detect(frame_bgr)[1]
+        return [Face(np.array([(q[0], q[1]), (q[0] + q[2], q[1] + q[3])], np.float32), None)
+                for q in (found if found is not None else ()) if q[3] >= MIN_FACE * h]
 
     @staticmethod
     def _to_faces(result, w: int, h: int) -> list[Face]:

@@ -23,7 +23,7 @@ TYPE_NAMES = {
     "FACE_DETECTED": "Face detected", "FACE_NOT_DETECTED": "Face not visible",
     "HEAD_TURN_LEFT": "Head turned left", "HEAD_TURN_RIGHT": "Head turned right",
     "HEAD_DOWN": "Head down", "HEAD_UP": "Head up", "LOOKING_AWAY": "Looking away",
-    "MULTIPLE_FACES": "Multiple faces", "CAMERA_DISCONNECTED": "Camera disconnected",
+    "MULTIPLE_FACES": "Multiple faces", "PHONE_DETECTED": "Phone visible", "CAMERA_DISCONNECTED": "Camera disconnected",
     "MONITORING_INTERRUPTED": "Monitoring interrupted",
 }
 SEVERITY_NAMES = {"green": "Normal", "yellow": "Notice", "red": "High priority"}

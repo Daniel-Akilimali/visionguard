@@ -2,8 +2,8 @@
 const $ = (id) => document.getElementById(id);
 const NAMES = {FACE_DETECTED: "Face detected", FACE_NOT_DETECTED: "Face not visible", HEAD_TURN_LEFT: "Head turned left",
   HEAD_TURN_RIGHT: "Head turned right", HEAD_DOWN: "Head down", HEAD_UP: "Head up", LOOKING_AWAY: "Looking away",
-  MULTIPLE_FACES: "Multiple faces", CAMERA_DISCONNECTED: "Camera disconnected", MONITORING_INTERRUPTED: "Monitoring interrupted"};
-const MODULES = {presence: "Presence", head_pose: "Head direction", gaze: "Approximate gaze", multiple_faces: "Number of faces"};
+  MULTIPLE_FACES: "Multiple faces", PHONE_DETECTED: "Phone visible", CAMERA_DISCONNECTED: "Camera disconnected", MONITORING_INTERRUPTED: "Monitoring interrupted"};
+const MODULES = {presence: "Presence", head_pose: "Head direction", gaze: "Approximate gaze", multiple_faces: "Number of faces", phone: "Mobile phones"};
 const CLOUD = {unpaired: "Not paired", connecting: "Connecting", online: "Connected", offline: "Offline, saving locally"};
 let state = null, streaming = false, lastNote = null, audio = null, eventKey = "";
 

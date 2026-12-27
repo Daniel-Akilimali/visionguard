@@ -40,6 +40,10 @@ def render(analysis, *, severity: str, status: str, events: int, level: float, r
         if face is analysis.primary:
             continue
         _brackets(img, face.box, RED)
+    for phone in analysis.phones:
+        x0, y0, x1, y1 = (int(v * n) for v, n in zip(phone.box, (w, h, w, h)))
+        cv2.rectangle(img, (x0, y0), (x1, y1), RED, 2, cv2.LINE_AA)
+        _text(img, f"PHONE {phone.score:.0%}", (max(x0, 4), max(y0 - 6, 44)), 0.5, RED, 2)
     face = analysis.primary
     if face is not None:
         idx, edges = outline()
