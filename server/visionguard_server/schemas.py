@@ -123,7 +123,7 @@ class ProfileOut(Out):
     name: str
     description: str
     is_default: bool
-    config: dict
+    config: MonitoringProfile  # validated on the way out: profiles saved by older versions get the newer settings
     updated_at: datetime
 
 

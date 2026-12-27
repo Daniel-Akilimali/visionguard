@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from visionguard_server.db import SessionLocal, utcnow
-from visionguard_server.models import Device, MonitoringSession, PairingCode, RefreshToken
+from visionguard_server.models import Device, MonitoringSession, PairingCode, Profile, RefreshToken
 from visionguard_server.services import sessions as svc
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
@@ -344,3 +344,15 @@ def test_production_refuses_unsafe_configuration():
     with pytest.raises(ValueError):
         Settings(environment="production", secret_key="x" * 40, allowed_origins=["http://a.example"])
     assert Settings(environment="production", secret_key="x" * 40, allowed_origins=["https://a.example"]).production
+
+
+def test_profiles_saved_before_phone_detection_gain_it_and_keep_their_values(admin):
+    with SessionLocal() as db:
+        p = db.query(Profile).first()
+        config = {**p.config, "modules": {k: v for k, v in p.config["modules"].items() if k != "phone"},
+                  "thresholds": {**{k: v for k, v in p.config["thresholds"].items() if k != "phone_confidence"}, "head_down_deg": 16},
+                  "rules": {k: v for k, v in p.config["rules"].items() if k != "PHONE_DETECTED"}}
+        p.config = config
+        db.commit()
+    c = admin.get("/api/profiles").json()[0]["config"]
+    assert c["modules"]["phone"] and c["rules"]["PHONE_DETECTED"]["severity"] == "red" and c["thresholds"]["head_down_deg"] == 16
