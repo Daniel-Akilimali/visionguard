@@ -1,0 +1,42 @@
+[project]
+name = "visionguard-agent"
+version = "1.0.0"
+description = "VisionGuard local AI monitoring agent"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "visionguard-shared",
+  "mediapipe>=0.10.21",
+  "opencv-contrib-python>=4.10",
+  "numpy>=1.26",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "websockets>=13",
+  "httpx>=0.27",
+  "pydantic>=2.7",
+  "platformdirs>=4",
+  "keyring>=25",
+  "pygrabber>=0.2; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "psutil>=6"]
+build = ["pyinstaller>=6.10"]
+
+[project.scripts]
+visionguard-agent = "visionguard_agent.__main__:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["visionguard_agent*"]
+
+[tool.setuptools.package-data]
+visionguard_agent = ["models/*.task", "local/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["camera: needs a real webcam"]

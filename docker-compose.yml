@@ -1,0 +1,55 @@
+name: visionguard
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: visionguard
+      POSTGRES_USER: visionguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [db:/var/lib/postgresql/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U visionguard -d visionguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: { context: ., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      VG_ENVIRONMENT: production
+      VG_DATABASE_URL: postgresql://visionguard:${POSTGRES_PASSWORD}@db:5432/visionguard
+      VG_SECRET_KEY: ${VG_SECRET_KEY:?set VG_SECRET_KEY in .env}
+      VG_ALLOWED_ORIGINS: '["https://${VG_DOMAIN:-localhost}"]'
+      VG_ALLOWED_HOSTS: '["${VG_DOMAIN:-localhost}"]'
+      VG_ALLOW_REGISTRATION: ${VG_ALLOW_REGISTRATION:-true}
+      # The API is reachable only from the web container on this private network.
+      FORWARDED_ALLOW_IPS: "*"
+    networks: [internal, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  web:
+    build: { context: ., dockerfile: web/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      VG_DOMAIN: ${VG_DOMAIN:-localhost}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: [caddy:/data]
+    networks: [edge]
+
+volumes:
+  db:
+  caddy:
+
+networks:
+  internal: { internal: true }
+  edge:

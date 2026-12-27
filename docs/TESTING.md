@@ -1,0 +1,73 @@
+# Testing and measured results
+
+Measured on 27 December 2026 on a Core i5-6300U laptop (2 cores, 4 GB RAM, no GPU used), Windows 11, HP HD Camera.
+
+## Running the tests
+
+```powershell
+cd agent;  .\.venv\Scripts\python -m pytest                    # includes the real webcam; add -m "not camera" to skip it
+cd server; .\.venv\Scripts\python -m pytest                    # SQLite; set VG_TEST_DATABASE_URL for PostgreSQL
+agent\.venv\Scripts\python -m pytest tests -c tests\pytest.ini  # real agent against a real server (from the root)
+cd web;    npm run build                                       # type check and build
+```
+
+## Results
+
+| Area | How | Result |
+|---|---|---|
+| Vision and event engine | Unit tests on known geometry and timed sequences | pass |
+| Faults | Camera unplugged and replugged (simulated at driver level), crash recovery, console security | pass |
+| Webcam | Physical camera through the full pipeline | pass |
+| Server | 25 tests: authentication, roles, isolation between organisations, ingest, reports, retention | pass on SQLite and PostgreSQL |
+| End to end | 4 tests: consent, decline, server killed mid-session with no event lost, device revoked | pass |
+| Browser | Scripted Chrome through every page, PDF and CSV download, phone-size layout | pass |
+| Packaged Windows agent | Installed, launched, uninstalled; separately ran a consented session on the physical webcam | pass |
+
+## Performance
+
+| Measure | Value |
+|---|---|
+| Packaged agent, live session, nobody watching (no face in view) | about 40% of one core, 151 MB |
+| Tracking a face, model time per frame | about 25 ms |
+| Counting faces, per scan (twice a second) | about 35 ms |
+| Analysed frames per second on the physical webcam | about 10 (target 12) |
+
+With a headless browser rendering two live views on the same laptop, throughput fell to 6 or 7 frames per second. Event
+timing uses clocks, not frame counts, so durations stay correct.
+
+## Detection check
+
+40 evenly spaced frames of the 22-second reference video were labelled by eye for head direction before looking at the
+predictions.
+
+| Version of the clip | Agreement | Wrong direction on forward frames | Frames with a face found |
+|---|---|---|---|
+| Original | 38 / 40 | 0 / 19 | 301 / 301 |
+| Half brightness | 37 / 40 | 0 / 19 | 253 / 301 |
+| Quarter brightness | 32 / 40 | 0 / 19 | 249 / 301 |
+| 1.8x brightness | 37 / 40 | 0 / 19 | 295 / 301 |
+
+**Read this with care.** It is one person, one camera position and one short clip, a screen recording. Brightness was
+changed in software. The clip was also used during development: it exposed a calibration fault (30 / 40 before the fix), so
+these are not independent accuracy figures. They do not predict performance for other people.
+
+## Not tested
+
+- **Accuracy across people**, skin tones, glasses, head coverings, ages, disabilities, rooms and camera heights.
+- **Gaze accuracy.** Direction logic is tested on known geometry; no labelled gaze data was available.
+- **Two real people in view.** Event logic is tested; detection of a second real face has not been tried.
+- **A person in front of the physical webcam.** Nobody was in view during those runs, so they covered capture, absence
+  events and delivery. Face tracking was exercised on the reference video.
+- **Physically unplugging** the camera.
+- **Docker images, Compose and Caddy.** Docker is not installed on the development computer. The CI workflow builds and
+  starts them, but has not run yet.
+- **Linux.** Covered by the CI workflow, which has not run yet.
+- **Sessions of several hours**, and load with many devices.
+
+## Validate before real use
+
+1. Record consenting volunteers who reflect the people you will monitor, in your rooms and with your cameras.
+2. Have each perform a script: look forward, read, write, turn each way, look up, leave, be joined by someone.
+3. Have two people label the recordings without seeing the output.
+4. Report missed and false events per hour for each event type, and compare between groups of people.
+5. Adjust the profile, then repeat with new recordings. Switch off any event type that does not hold up.

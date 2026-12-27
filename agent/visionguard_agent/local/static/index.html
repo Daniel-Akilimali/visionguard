@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VisionGuard Agent</title><link rel="icon" type="image/svg+xml" href="/static/mark.svg"><link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true"></span>VisionGuard <small>Agent</small></div>
+  <div id="recording" class="recording" hidden><i></i>Monitoring is on</div>
+  <button id="cloud" class="chip" type="button"><i></i><span>Not paired</span></button>
+</header>
+<main>
+  <section class="stage">
+    <div class="view" id="view" data-severity="green">
+      <img id="preview" alt="Live camera preview with detection overlay" hidden>
+      <div id="empty" class="empty"><h2>Camera is off</h2><p>Turn it on to check your position and lighting. Nothing is recorded.</p>
+        <button id="previewOn" class="primary" type="button">Turn on camera</button></div>
+    </div>
+    <div class="toolbar">
+      <label>Camera <select id="camera"></select></label>
+      <button id="previewOff" type="button" hidden>Turn off camera</button>
+      <button id="recalibrate" type="button" hidden>Recalibrate</button>
+      <span id="perf" class="muted"></span>
+    </div>
+    <dl class="readouts">
+      <div><dt>Head</dt><dd id="head">–</dd></div><div><dt>Eyes</dt><dd id="gaze">–</dd></div>
+      <div><dt>Faces</dt><dd id="faces">–</dd></div><div><dt>Lighting</dt><dd id="lighting">–</dd></div>
+    </dl>
+  </section>
+  <aside>
+    <section id="start" class="card">
+      <h2>Start monitoring</h2>
+      <label>Session title <input id="title" maxlength="200" placeholder="Optional"></label>
+      <label>Person or reference <input id="subject" maxlength="200" placeholder="Optional"></label>
+      <label class="check"><input id="consent" type="checkbox"><span>I am the person in front of this camera. I agree to my face position, head direction and approximate gaze being analysed on this computer.<span id="consentCloud"></span></span></label>
+      <button id="begin" class="primary" type="button" disabled>Start monitoring</button>
+      <p class="muted">Video is never recorded or uploaded. Profile: <b id="profile"></b></p>
+    </section>
+    <section id="running" class="card" hidden>
+      <h2 id="runTitle">Session running</h2>
+      <p class="clock" id="clock">00:00:00</p>
+      <p class="tallies"><span class="yellow"><b id="nY">0</b> notices</span><span class="red"><b id="nR">0</b> alerts</span></p>
+      <button id="stop" class="danger" type="button">Stop monitoring</button>
+      <p class="muted" id="where"></p>
+    </section>
+    <section class="card grow"><h2>Observations</h2><ol id="timeline"></ol>
+      <p class="muted">These are visual observations for a person to interpret. They do not prove any intent.</p></section>
+  </aside>
+</main>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="request">
+  <h2>Monitoring request</h2>
+  <p><b id="rqOrg"></b> is asking to monitor you through this computer's camera.</p>
+  <dl class="facts"><dt>Requested by</dt><dd id="rqBy"></dd><dt>Session</dt><dd id="rqTitle"></dd><dt>Profile</dt><dd id="rqProfile"></dd><dt>Analyses</dt><dd id="rqModules"></dd></dl>
+  <p>The analysis runs on this computer. The organisation receives the observations, their times<span id="rqMesh"></span> and session details. Video is not recorded or uploaded. You can stop at any time.</p>
+  <div class="actions"><button id="decline" type="button">Decline</button><button id="accept" class="primary" type="button">Agree and start</button></div>
+</dialog>
+<dialog id="pairing">
+  <h2>Cloud connection</h2>
+  <form id="pairForm">
+    <p>In the dashboard, open Devices, choose <b>Pair a device</b> and enter the code here.</p>
+    <label>Server address <input id="url" required placeholder="https://monitoring.example.com"></label>
+    <label>Pairing code <input id="code" required maxlength="20" autocomplete="off" placeholder="ABCD-EFGH"></label>
+    <label>Name for this computer <input id="device" maxlength="120" placeholder="Uses the computer name"></label>
+    <div class="actions"><button data-close type="button">Close</button><button class="primary">Pair</button></div>
+  </form>
+  <div id="paired" hidden>
+    <dl class="facts"><dt>Organisation</dt><dd id="pOrg"></dd><dt>Device name</dt><dd id="pName"></dd><dt>Server</dt><dd id="pUrl"></dd><dt>Waiting to send</dt><dd id="pOut"></dd></dl>
+    <div class="actions"><button id="unpair" class="danger" type="button">Disconnect this computer</button><button data-close type="button">Close</button></div>
+  </div>
+</dialog>
+<script src="/static/app.js"></script>
+</body></html>

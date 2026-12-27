@@ -1,0 +1,12 @@
+**/.venv
+**/node_modules
+**/dist
+**/build
+**/__pycache__
+**/*.egg-info
+**/*.db*
+.git
+.env
+agent
+tests
+docs

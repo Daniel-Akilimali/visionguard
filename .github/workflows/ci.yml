@@ -1,0 +1,54 @@
+name: CI
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ./shared -e "./server[dev]"
+      - run: pytest -q
+        working-directory: server
+      - run: pytest -q
+        working-directory: server
+        env: { VG_TEST_DATABASE_URL: "postgresql://postgres:test@localhost:5432/postgres" }
+  agent:
+    strategy: { matrix: { os: [ubuntu-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libgles2
+      - run: pip install -e ./shared -e "./agent[dev]" -e "./server[dev]"
+      - run: pytest -q -m "not camera"
+        working-directory: agent
+      - run: python -m pytest -q -c tests/pytest.ini tests
+        shell: bash
+        env: { VG_SERVER_PYTHON: python }
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npm run build
+        working-directory: web
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          printf 'VG_DOMAIN=localhost\nVG_SECRET_KEY=%s\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 16)" > .env
+          docker compose up -d --build --wait --wait-timeout 180
+          curl -fsk https://localhost/readyz
+          curl -fsk https://localhost/ | grep -q VisionGuard
