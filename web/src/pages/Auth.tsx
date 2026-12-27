@@ -24,7 +24,7 @@ export function AuthPage() {
       <div className="w-full max-w-md">
         <div className="brackets p-8 sm:p-10">
           <Brand />
-          <h1 className="mt-8 text-2xl font-semibold tracking-tight">{invitation ? "Join your organisation" : register ? "Create your organisation" : "Sign in"}</h1>
+          <h1 className="mt-8 text-2xl font-semibold tracking-tight">{invitation ? "Join your organisation" : register ? "Sign up" : "Sign in"}</h1>
           <form className="mt-6 grid gap-4" onSubmit={submit}>
             {register && <Field label="Your name"><input className="control" name="name" required maxLength={120} autoComplete="name" /></Field>}
             {register && !invitation && <Field label="Organisation"><input className="control" name="organisation" required maxLength={120} autoComplete="organization" /></Field>}
@@ -33,7 +33,7 @@ export function AuthPage() {
             {error && <p role="alert" className="text-high">{error}</p>}
             <Button type="submit" kind="primary" busy={busy} className="mt-1 py-2.5">{register ? "Create account" : "Sign in"}</Button>
           </form>
-          {!invitation && options?.registration && <button type="button" className="mt-5 text-signal hover:underline" onClick={() => { setMode(register ? "login" : "register"); setError(""); }}>{register ? "I already have an account" : "Create an organisation"}</button>}
+          {!invitation && options?.registration && <p className="mt-5">{register ? "Already have an account?" : "No account yet?"} <button type="button" className="font-semibold text-signal hover:underline" onClick={() => { setMode(register ? "login" : "register"); setError(""); }}>{register ? "Sign in" : "Sign up"}</button></p>}
         </div>
       </div>
     </main>
