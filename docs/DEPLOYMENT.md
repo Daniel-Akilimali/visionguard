@@ -49,6 +49,7 @@ vercel deploy --prod
 
 - **Updates:** connect the repository once with `vercel git connect`. Each push to `main` is then built by Vercel, and a
   deployment check holds the live site on the previous version until the CI job `ready-for-production` passes.
+- With that check in place `vercel deploy --prod` is held too: publish by pushing to `main`.
 - A held version has already updated the database, so migrations must keep working with the previous version.
 - Production builds apply database migrations before the new version goes live.
 - Preview deployments have no database, so only their pages work.
